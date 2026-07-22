@@ -3,9 +3,8 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   Search, X, Clock, AlertTriangle, Sparkles,
-  Calendar, ArrowRight, Phone,
-  Mail, MapPin, Star, Send, Bot,
-  XCircle, Timer, Loader2, AlertCircle, CalendarPlus
+  Phone, Mail, MapPin, Bot, Send,
+  Timer, Loader2, AlertCircle, CalendarPlus
 } from 'lucide-react';
 import { useAuthStore } from '../../../store/authStore';
 
@@ -100,16 +99,16 @@ const stageColors: Record<string, string> = {
 };
 
 const stageStatusColors: Record<string, string> = {
-  pending: 'text-zinc-400 bg-zinc-500/15',
-  scheduled: 'text-amber-400 bg-amber-500/15',
-  completed: 'text-emerald-400 bg-emerald-500/15',
-  cancelled: 'text-red-400 bg-red-500/15',
+  pending: 'text-zinc-500 bg-zinc-500/10 dark:text-zinc-400 dark:bg-zinc-500/15',
+  scheduled: 'text-amber-500 bg-amber-500/10 dark:text-amber-400 dark:bg-amber-500/15',
+  completed: 'text-emerald-500 bg-emerald-500/10 dark:text-emerald-400 dark:bg-emerald-500/15',
+  cancelled: 'text-red-500 bg-red-500/10 dark:text-red-400 dark:bg-red-500/15',
 };
 
 function getScoreColor(score: number) {
-  if (score >= 85) return 'text-emerald-400 bg-emerald-500/20';
-  if (score >= 70) return 'text-amber-400 bg-amber-500/20';
-  return 'text-red-400 bg-red-500/20';
+  if (score >= 85) return 'text-emerald-600 bg-emerald-500/10 dark:text-emerald-400 dark:bg-emerald-500/20';
+  if (score >= 70) return 'text-amber-600 bg-amber-500/10 dark:text-amber-400 dark:bg-amber-500/20';
+  return 'text-red-600 bg-red-500/10 dark:text-red-400 dark:bg-red-500/20';
 }
 
 function getSLAStatus(daysInStage: number, slaLimit: number) {
@@ -120,10 +119,10 @@ function getSLAStatus(daysInStage: number, slaLimit: number) {
 }
 
 const slaBorder: Record<string, string> = {
-  ok: 'border-[#27272a]',
+  ok: 'border-blue-100 dark:border-[#27272a]',
   approaching: 'border-amber-500/50',
   violated: 'border-red-500/50 shadow-red-500/10 shadow-lg',
-  none: 'border-[#27272a]',
+  none: 'border-blue-100 dark:border-[#27272a]',
 };
 
 export default function CandidatePipelinePage() {
@@ -300,7 +299,7 @@ export default function CandidatePipelinePage() {
   const handleMoveStage = () => {
     if (!drawerCandidate) return;
     const currentStageIndex = stages.indexOf(candidateStages[drawerCandidate.id] ?? drawerCandidate.stage);
-    const nextStage = stages[Math.min(currentStageIndex + 1, stages.length - 2)];
+    const nextStage = stages[Math.min(currentStageIndex + 1, stages.length - 2)] ?? drawerCandidate.stage;
     setCandidateStages(prev => ({ ...prev, [drawerCandidate.id]: nextStage }));
     moveStageMutation.mutate({ id: drawerCandidate.id, stage: nextStage });
     setDrawerCandidate({ ...drawerCandidate, stage: nextStage });
@@ -321,37 +320,37 @@ export default function CandidatePipelinePage() {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-[#09090b] flex items-center justify-center">
-        <p className="text-[#a1a1aa] text-sm">Loading pipeline...</p>
+      <div className="min-h-screen bg-white dark:bg-[#09090b] flex items-center justify-center">
+        <p className="text-slate-500 dark:text-[#a1a1aa] text-sm">Loading pipeline...</p>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-[#09090b] text-[#fafafa]">
+    <div className="min-h-screen bg-white text-slate-900 dark:bg-[#09090b] dark:text-[#fafafa] transition-colors">
       <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} className="px-4 md:px-8 pt-6 pb-4">
         <div className="flex items-center justify-between mb-4">
           <h1 className="text-xl md:text-2xl font-bold">Candidate Pipeline</h1>
           <div className="flex items-center gap-2">
-            <span className="text-xs text-[#a1a1aa] flex items-center gap-1">
-              <Bot size={14} className="text-purple-400" /> Pipeline Tracker Agent Active
+            <span className="text-xs text-slate-500 dark:text-[#a1a1aa] flex items-center gap-1">
+              <Bot size={14} className="text-purple-500 dark:text-purple-400" /> Pipeline Tracker Agent Active
             </span>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <div className="relative">
-            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#a1a1aa]" />
+            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-[#a1a1aa]" />
             <input
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
-              className="bg-white/5 border border-[#27272a] rounded-lg pl-9 pr-3 py-2 text-xs text-[#fafafa] placeholder-[#a1a1aa] focus:outline-none focus:border-indigo-500/50 w-56"
+              className="bg-blue-50 dark:bg-white/5 border border-blue-100 dark:border-[#27272a] rounded-lg pl-9 pr-3 py-2 text-xs text-slate-900 dark:text-[#fafafa] placeholder-slate-400 dark:placeholder-[#a1a1aa] focus:outline-none focus:border-indigo-500/50 w-56"
               placeholder="Search candidates..."
             />
           </div>
           <select
             value={selectedClient}
             onChange={e => setSelectedClient(e.target.value)}
-            className="bg-white/5 border border-[#27272a] rounded-lg px-3 py-2 text-xs text-[#fafafa] focus:outline-none focus:border-indigo-500/50"
+            className="bg-blue-50 dark:bg-white/5 border border-blue-100 dark:border-[#27272a] rounded-lg px-3 py-2 text-xs text-slate-900 dark:text-[#fafafa] focus:outline-none focus:border-indigo-500/50"
           >
             {clientOptions.map(o => <option key={o} value={o}>{o}</option>)}
           </select>
@@ -369,17 +368,17 @@ export default function CandidatePipelinePage() {
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: stageIndex * 0.05 }}
-                className={`w-[240px] shrink-0 rounded-xl bg-white/[0.02] border transition-colors ${isOver ? 'border-indigo-500/50 bg-indigo-500/5' : 'border-[#27272a]'}`}
+                className={`w-[240px] shrink-0 rounded-xl bg-blue-50/40 dark:bg-white/[0.02] border transition-colors ${isOver ? 'border-indigo-500/50 bg-indigo-500/5' : 'border-blue-100 dark:border-[#27272a]'}`}
                 onDragOver={e => handleDragOver(e, stage)}
                 onDragLeave={handleDragLeave}
                 onDrop={e => handleDrop(e, stage)}
               >
-                <div className="p-3 border-b border-[#27272a] flex items-center justify-between">
+                <div className="p-3 border-b border-blue-100 dark:border-[#27272a] flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <div className="w-2 h-2 rounded-full" style={{ backgroundColor: stageColors[stage] }} />
                     <span className="text-xs font-semibold">{stage}</span>
                   </div>
-                  <span className="text-[10px] bg-white/10 text-[#a1a1aa] px-2 py-0.5 rounded-full font-medium">
+                  <span className="text-[10px] bg-slate-100 dark:bg-white/10 text-slate-500 dark:text-[#a1a1aa] px-2 py-0.5 rounded-full font-medium">
                     {stageCandidates.length}
                   </span>
                 </div>
@@ -395,40 +394,39 @@ export default function CandidatePipelinePage() {
                         onDragStart={e => handleDragStart(e, c.id)}
                         onDragEnd={handleDragEnd}
                         onClick={() => openDrawer(c)}
-                        className={`p-3 rounded-lg border cursor-pointer transition-all hover:bg-white/[0.04] group ${slaBorder[sla]} ${isDragging ? 'opacity-40 scale-95' : ''} ${sla === 'violated' ? 'ring-1 ring-red-500/30' : ''}`}
-                        style={{ backgroundColor: 'rgba(255,255,255,0.02)' }}
+                        className={`p-3 rounded-lg border cursor-pointer transition-all hover:bg-blue-50/60 dark:hover:bg-white/[0.04] group ${slaBorder[sla]} ${isDragging ? 'opacity-40 scale-95' : ''} ${sla === 'violated' ? 'ring-1 ring-red-500/30' : ''}`}
                       >
                         <div className="flex items-start justify-between mb-2">
                           <div className="flex items-center gap-2 min-w-0">
-                            <div className="w-7 h-7 rounded-full bg-indigo-500/20 flex items-center justify-center text-[10px] font-bold text-indigo-400 shrink-0">
+                            <div className="w-7 h-7 rounded-full bg-indigo-500/20 flex items-center justify-center text-[10px] font-bold text-indigo-500 dark:text-indigo-400 shrink-0">
                               {c.avatar}
                             </div>
                             <div className="min-w-0">
                               <p className="text-xs font-semibold truncate">{c.name}</p>
-                              <p className="text-[10px] text-[#a1a1aa] truncate">{c.role}</p>
+                              <p className="text-[10px] text-slate-500 dark:text-[#a1a1aa] truncate">{c.role}</p>
                             </div>
                           </div>
                           <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${getScoreColor(c.matchScore)}`}>
                             {c.matchScore}%
                           </span>
                         </div>
-                        <div className="flex items-center justify-between text-[10px] text-[#a1a1aa]">
+                        <div className="flex items-center justify-between text-[10px] text-slate-500 dark:text-[#a1a1aa]">
                           <span className="flex items-center gap-1">
                             <Clock size={10} /> {c.daysInStage}d in stage
                           </span>
                           {sla === 'violated' && (
-                            <span className="flex items-center gap-0.5 text-red-400">
+                            <span className="flex items-center gap-0.5 text-red-500 dark:text-red-400">
                               <AlertTriangle size={10} /> SLA
                             </span>
                           )}
                           {sla === 'approaching' && (
-                            <span className="flex items-center gap-0.5 text-amber-400">
+                            <span className="flex items-center gap-0.5 text-amber-500 dark:text-amber-400">
                               <Timer size={10} /> {c.slaLimit - c.daysInStage}d left
                             </span>
                           )}
                         </div>
                         {c.aiRecommendation && (
-                          <div className="mt-2 text-[9px] px-2 py-1 rounded-md bg-purple-500/10 border border-purple-500/20 text-purple-300 flex items-center gap-1">
+                          <div className="mt-2 text-[9px] px-2 py-1 rounded-md bg-purple-500/10 border border-purple-500/20 text-purple-600 dark:text-purple-300 flex items-center gap-1">
                             <Sparkles size={9} className="shrink-0" /> {c.aiRecommendation}
                           </div>
                         )}
@@ -436,7 +434,7 @@ export default function CandidatePipelinePage() {
                     );
                   })}
                   {stageCandidates.length === 0 && (
-                    <div className="text-center py-8 text-[#a1a1aa]">
+                    <div className="text-center py-8 text-slate-400 dark:text-[#a1a1aa]">
                       <p className="text-[10px]">No candidates</p>
                     </div>
                   )}
@@ -462,11 +460,11 @@ export default function CandidatePipelinePage() {
               animate={{ x: 0 }}
               exit={{ x: '100%' }}
               transition={{ type: 'spring', damping: 30, stiffness: 300 }}
-              className="fixed right-0 top-0 bottom-0 w-full max-w-lg bg-[#0f0f14] border-l border-[#27272a] z-50 flex flex-col overflow-hidden"
+              className="fixed right-0 top-0 bottom-0 w-full max-w-lg bg-white dark:bg-[#0f0f14] border-l border-blue-100 dark:border-[#27272a] z-50 flex flex-col overflow-hidden"
             >
-              <div className="p-5 border-b border-[#27272a] shrink-0">
+              <div className="p-5 border-b border-blue-100 dark:border-[#27272a] shrink-0">
                 <div className="flex items-center justify-between mb-3">
-                  <button onClick={closeDrawer} className="text-[#a1a1aa] hover:text-[#fafafa] transition-colors">
+                  <button onClick={closeDrawer} className="text-slate-400 hover:text-slate-900 dark:text-[#a1a1aa] dark:hover:text-[#fafafa] transition-colors">
                     <X size={18} />
                   </button>
                   <span className={`text-[10px] font-medium px-2 py-0.5 rounded-full ${getScoreColor(drawerCandidate.matchScore)}`}>
@@ -474,15 +472,15 @@ export default function CandidatePipelinePage() {
                   </span>
                 </div>
                 <div className="flex items-center gap-3">
-                  <div className="w-12 h-12 rounded-full bg-indigo-500/20 flex items-center justify-center text-lg font-bold text-indigo-400">
+                  <div className="w-12 h-12 rounded-full bg-indigo-500/20 flex items-center justify-center text-lg font-bold text-indigo-500 dark:text-indigo-400">
                     {drawerCandidate.avatar}
                   </div>
                   <div>
                     <h2 className="text-lg font-bold">{drawerCandidate.name}</h2>
-                    <p className="text-xs text-[#a1a1aa]">{drawerCandidate.role} · {drawerCandidate.client}</p>
+                    <p className="text-xs text-slate-500 dark:text-[#a1a1aa]">{drawerCandidate.role} · {drawerCandidate.client}</p>
                   </div>
                 </div>
-                <div className="flex items-center gap-4 mt-3 text-[10px] text-[#a1a1aa]">
+                <div className="flex items-center gap-4 mt-3 text-[10px] text-slate-500 dark:text-[#a1a1aa]">
                   <span className="flex items-center gap-1"><Mail size={10} />{drawerCandidate.email}</span>
                   <span className="flex items-center gap-1"><Phone size={10} />{drawerCandidate.phone}</span>
                   <span className="flex items-center gap-1"><MapPin size={10} />{drawerCandidate.location}</span>
@@ -493,17 +491,17 @@ export default function CandidatePipelinePage() {
                 <div className="p-4 rounded-xl border border-purple-500/20 bg-purple-500/5 relative overflow-hidden">
                   <div className="absolute -top-10 -right-10 w-24 h-24 bg-purple-500/10 rounded-full blur-2xl pointer-events-none" />
                   <h3 className="text-xs font-semibold flex items-center gap-2 mb-2">
-                    <Sparkles size={12} className="text-purple-400" /> AI Assessment
+                    <Sparkles size={12} className="text-purple-500 dark:text-purple-400" /> AI Assessment
                   </h3>
-                  <p className="text-xs text-[#a1a1aa] leading-relaxed">{drawerCandidate.aiAssessment}</p>
+                  <p className="text-xs text-slate-500 dark:text-[#a1a1aa] leading-relaxed">{drawerCandidate.aiAssessment}</p>
                 </div>
 
                 <div>
                   <h3 className="text-xs font-semibold mb-2">Skills</h3>
                   <div className="flex flex-wrap gap-1.5">
                     {drawerCandidate.skills.length > 0 ? drawerCandidate.skills.map(s => (
-                      <span key={s} className="text-[10px] bg-indigo-500/15 text-indigo-300 px-2 py-1 rounded-md">{s}</span>
-                    )) : <p className="text-[10px] text-[#a1a1aa]">No skills listed.</p>}
+                      <span key={s} className="text-[10px] bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 px-2 py-1 rounded-md">{s}</span>
+                    )) : <p className="text-[10px] text-slate-500 dark:text-[#a1a1aa]">No skills listed.</p>}
                   </div>
                 </div>
 
@@ -512,46 +510,46 @@ export default function CandidatePipelinePage() {
                   {drawerCandidate.timeline.length > 0 ? (
                     <div className="space-y-0">
                       {drawerCandidate.timeline.map((t, i) => (
-                        <div key={i} className="flex items-start gap-3 pb-3 border-l-2 border-[#27272a] pl-4 ml-1 relative">
+                        <div key={i} className="flex items-start gap-3 pb-3 border-l-2 border-blue-100 dark:border-[#27272a] pl-4 ml-1 relative">
                           <div className="absolute -left-[5px] top-1 w-2 h-2 rounded-full bg-indigo-400" />
                           <div>
                             <p className="text-xs">{t.action}</p>
-                            <p className="text-[10px] text-[#a1a1aa]">{t.date} · {t.by}</p>
+                            <p className="text-[10px] text-slate-500 dark:text-[#a1a1aa]">{t.date} · {t.by}</p>
                           </div>
                         </div>
                       ))}
                     </div>
                   ) : (
-                    <p className="text-[10px] text-[#a1a1aa]">No timeline events yet.</p>
+                    <p className="text-[10px] text-slate-500 dark:text-[#a1a1aa]">No timeline events yet.</p>
                   )}
                 </div>
 
                 <div>
                   <div className="flex items-center justify-between mb-2">
                     <h3 className="text-xs font-semibold">Interview History</h3>
-                    {stagesLoading && <Loader2 size={12} className="animate-spin text-[#a1a1aa]" />}
+                    {stagesLoading && <Loader2 size={12} className="animate-spin text-slate-400 dark:text-[#a1a1aa]" />}
                   </div>
 
                   {!stagesLoading && interviewStages.length > 0 && (
                     <div className="space-y-2">
                       {interviewStages.map((iv) => (
-                        <div key={iv.stage_id} className="p-3 rounded-lg bg-white/[0.03] border border-[#27272a]">
+                        <div key={iv.stage_id} className="p-3 rounded-lg bg-blue-50/60 dark:bg-white/[0.03] border border-blue-100 dark:border-[#27272a]">
                           <div className="flex items-center justify-between mb-1">
                             <span className="text-xs font-medium">{iv.round_name}</span>
                             <span className={`text-[10px] font-medium px-1.5 py-0.5 rounded capitalize ${stageStatusColors[iv.stage_status] || stageStatusColors.pending}`}>
                               {iv.stage_status}
                             </span>
                           </div>
-                          <p className="text-[10px] text-[#a1a1aa]">
+                          <p className="text-[10px] text-slate-500 dark:text-[#a1a1aa]">
                             {iv.scheduled_at ? new Date(iv.scheduled_at).toLocaleString() : 'No date set'}
                           </p>
-                          {iv.feedback && <p className="text-[10px] text-[#a1a1aa] mt-1 italic">"{iv.feedback}"</p>}
+                          {iv.feedback && <p className="text-[10px] text-slate-500 dark:text-[#a1a1aa] mt-1 italic">"{iv.feedback}"</p>}
                         </div>
                       ))}
                     </div>
                   )}
                   {!stagesLoading && interviewStages.length === 0 && (
-                    <p className="text-[10px] text-[#a1a1aa]">No interviews scheduled yet.</p>
+                    <p className="text-[10px] text-slate-500 dark:text-[#a1a1aa]">No interviews scheduled yet.</p>
                   )}
 
                   {/* Inline schedule form */}
@@ -567,16 +565,16 @@ export default function CandidatePipelinePage() {
                           value={scheduleRoundName}
                           onChange={(e) => setScheduleRoundName(e.target.value)}
                           placeholder="Round name (e.g. Technical Round 1)"
-                          className="w-full bg-white/5 border border-[#27272a] rounded-lg px-3 py-2 text-xs text-[#fafafa] placeholder-[#a1a1aa] focus:outline-none focus:border-indigo-500/50"
+                          className="w-full bg-blue-50 dark:bg-white/5 border border-blue-100 dark:border-[#27272a] rounded-lg px-3 py-2 text-xs text-slate-900 dark:text-[#fafafa] placeholder-slate-400 dark:placeholder-[#a1a1aa] focus:outline-none focus:border-indigo-500/50"
                         />
                         <input
                           type="datetime-local"
                           value={scheduleDateTime}
                           onChange={(e) => setScheduleDateTime(e.target.value)}
-                          className="w-full bg-white/5 border border-[#27272a] rounded-lg px-3 py-2 text-xs text-[#fafafa] focus:outline-none focus:border-indigo-500/50 [color-scheme:dark]"
+                          className="w-full bg-blue-50 dark:bg-white/5 border border-blue-100 dark:border-[#27272a] rounded-lg px-3 py-2 text-xs text-slate-900 dark:text-[#fafafa] focus:outline-none focus:border-indigo-500/50 [color-scheme:light] dark:[color-scheme:dark]"
                         />
                         {scheduleError && (
-                          <div className="flex items-center gap-1.5 text-[10px] text-red-400">
+                          <div className="flex items-center gap-1.5 text-[10px] text-red-500 dark:text-red-400">
                             <AlertCircle size={11} /> {scheduleError}
                           </div>
                         )}
@@ -591,7 +589,7 @@ export default function CandidatePipelinePage() {
                           </button>
                           <button
                             onClick={() => { setShowScheduleForm(false); setScheduleError(null); }}
-                            className="px-3 py-2 rounded-lg bg-white/5 border border-[#27272a] text-[#a1a1aa] text-xs hover:text-[#fafafa] transition-colors"
+                            className="px-3 py-2 rounded-lg bg-blue-50 dark:bg-white/5 border border-blue-100 dark:border-[#27272a] text-slate-500 dark:text-[#a1a1aa] text-xs hover:text-slate-900 dark:hover:text-[#fafafa] transition-colors"
                           >
                             Cancel
                           </button>
@@ -604,45 +602,45 @@ export default function CandidatePipelinePage() {
                 <div>
                   <h3 className="text-xs font-semibold mb-2">Notes</h3>
                   {drawerCandidate.notes.map((n, i) => (
-                    <div key={i} className="p-3 rounded-lg bg-white/[0.03] border border-[#27272a] mb-2">
+                    <div key={i} className="p-3 rounded-lg bg-blue-50/60 dark:bg-white/[0.03] border border-blue-100 dark:border-[#27272a] mb-2">
                       <p className="text-xs">{n.text}</p>
-                      <p className="text-[10px] text-[#a1a1aa] mt-1">{n.by} · {n.date}</p>
+                      <p className="text-[10px] text-slate-500 dark:text-[#a1a1aa] mt-1">{n.by} · {n.date}</p>
                     </div>
                   ))}
                   <div className="flex gap-2 mt-2">
                     <input
                       value={newNote}
                       onChange={e => setNewNote(e.target.value)}
-                      className="flex-1 bg-white/5 border border-[#27272a] rounded-lg px-3 py-2 text-xs text-[#fafafa] placeholder-[#a1a1aa] focus:outline-none focus:border-indigo-500/50"
+                      className="flex-1 bg-blue-50 dark:bg-white/5 border border-blue-100 dark:border-[#27272a] rounded-lg px-3 py-2 text-xs text-slate-900 dark:text-[#fafafa] placeholder-slate-400 dark:placeholder-[#a1a1aa] focus:outline-none focus:border-indigo-500/50"
                       placeholder="Add a note..."
                     />
-                    <button className="p-2 rounded-lg bg-indigo-500/20 text-indigo-400 hover:bg-indigo-500/30 transition-colors">
+                    <button className="p-2 rounded-lg bg-indigo-500/20 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-500/30 transition-colors">
                       <Send size={14} />
                     </button>
                   </div>
                 </div>
               </div>
 
-              <div className="p-4 border-t border-[#27272a] flex flex-wrap gap-2 shrink-0">
+              <div className="p-4 border-t border-blue-100 dark:border-[#27272a] flex flex-wrap gap-2 shrink-0">
                 <button
                   onClick={() => setShowScheduleForm((v) => !v)}
                   className="flex items-center gap-1.5 text-xs bg-indigo-600 hover:bg-indigo-500 text-white px-3 py-2 rounded-lg transition-colors"
                 >
-                  <Calendar size={12} /> Schedule Interview
+                  <CalendarPlus size={12} /> Schedule Interview
                 </button>
                 <button
                   onClick={handleMoveStage}
                   disabled={moveStageMutation.isPending}
-                  className="flex items-center gap-1.5 text-xs bg-white/5 border border-[#27272a] text-[#a1a1aa] hover:text-[#fafafa] px-3 py-2 rounded-lg transition-colors disabled:opacity-50"
+                  className="flex items-center gap-1.5 text-xs bg-blue-50 dark:bg-white/5 border border-blue-100 dark:border-[#27272a] text-slate-500 dark:text-[#a1a1aa] hover:text-slate-900 dark:hover:text-[#fafafa] px-3 py-2 rounded-lg transition-colors disabled:opacity-50"
                 >
-                  <ArrowRight size={12} /> {moveStageMutation.isPending ? 'Moving...' : 'Move Stage'}
+                  {moveStageMutation.isPending ? 'Moving...' : 'Move Stage →'}
                 </button>
                 <button
                   onClick={() => rejectMutation.mutate(drawerCandidate.id)}
                   disabled={rejectMutation.isPending}
-                  className="flex items-center gap-1.5 text-xs bg-red-500/20 border border-red-500/30 text-red-400 hover:bg-red-500/30 px-3 py-2 rounded-lg transition-colors disabled:opacity-50"
+                  className="flex items-center gap-1.5 text-xs bg-red-500/10 dark:bg-red-500/20 border border-red-500/30 text-red-500 dark:text-red-400 hover:bg-red-500/20 dark:hover:bg-red-500/30 px-3 py-2 rounded-lg transition-colors disabled:opacity-50"
                 >
-                  <XCircle size={12} /> {rejectMutation.isPending ? 'Rejecting...' : 'Reject'}
+                  {rejectMutation.isPending ? 'Rejecting...' : '✕ Reject'}
                 </button>
               </div>
             </motion.div>

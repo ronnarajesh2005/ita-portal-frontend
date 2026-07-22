@@ -7,26 +7,66 @@ import {
   Clock,
   TrendingUp,
 } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
 import { useAuthStore } from '../../store/authStore';
+import { api } from '@/lib/api';
 
-const activityTimeline = [
-  { action: 'Updated pipeline for Senior React Developer', time: '2 hours ago', type: 'pipeline' },
-  { action: 'Completed screener for Backend Engineer role', time: '5 hours ago', type: 'screener' },
-  { action: 'Added 3 candidates to JR-2024-042', time: '1 day ago', type: 'candidate' },
-  { action: 'Scheduled interview with John Doe', time: '1 day ago', type: 'interview' },
-  { action: 'Generated AI sourcing report', time: '2 days ago', type: 'report' },
-  { action: 'Created new Job Requisition JR-2024-043', time: '3 days ago', type: 'requisition' },
-];
+interface ProfileStats {
+  clientsAssigned: number;
+  jrsCreated: number;
+  placements: number;
+  avgTimeToFill: number | null;
+}
 
-const stats = [
-  { label: 'Clients Assigned', value: '8', icon: Briefcase, color: 'from-indigo-500 to-blue-500' },
-  { label: 'JRs Created', value: '24', icon: FileText, color: 'from-purple-500 to-pink-500' },
-  { label: 'Placements', value: '12', icon: Trophy, color: 'from-amber-500 to-orange-500' },
-  { label: 'Avg. Time to Fill', value: '18d', icon: TrendingUp, color: 'from-green-500 to-emerald-500' },
-];
+interface ActivityRow {
+  log_id: number;
+  action: string;
+  entity_type: string;
+  entity_id: number | null;
+  created_at: string;
+}
+
+function timeAgo(dateStr: string) {
+  const diffMs = Date.now() - new Date(dateStr).getTime();
+  const mins = Math.floor(diffMs / 60000);
+  if (mins < 1) return 'just now';
+  if (mins < 60) return `${mins} min ago`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return `${hrs} hr${hrs > 1 ? 's' : ''} ago`;
+  const days = Math.floor(hrs / 24);
+  return `${days} day${days > 1 ? 's' : ''} ago`;
+}
+
+function activityLabel(row: ActivityRow) {
+  const actionMap: Record<string, string> = {
+    create: 'Created', update: 'Updated', delete: 'Deleted', cancel: 'Cancelled',
+  };
+  const verb = actionMap[row.action.toLowerCase()] || row.action;
+  return `${verb} ${row.entity_type}${row.entity_id ? ` #${row.entity_id}` : ''}`;
+}
 
 export default function ProfilePage() {
   const user = useAuthStore((s) => s.user);
+
+  const { data: statsData, isLoading: statsLoading } = useQuery<{ success: boolean; data: ProfileStats }>({
+    queryKey: ['profile-stats'],
+    queryFn: () => api.get('/dashboard/profile/stats'),
+  });
+
+  const { data: activityData, isLoading: activityLoading } = useQuery<{ success: boolean; data: ActivityRow[] }>({
+    queryKey: ['profile-recent-activity'],
+    queryFn: () => api.get('/dashboard/ta/recent-activity?limit=8'),
+  });
+
+  const s = statsData?.data;
+  const activity = activityData?.data ?? [];
+
+  const stats = [
+    { label: 'Clients Assigned', value: statsLoading ? '—' : String(s?.clientsAssigned ?? 0), icon: Briefcase, color: 'from-indigo-500 to-blue-500' },
+    { label: 'JRs Created', value: statsLoading ? '—' : String(s?.jrsCreated ?? 0), icon: FileText, color: 'from-purple-500 to-pink-500' },
+    { label: 'Placements', value: statsLoading ? '—' : String(s?.placements ?? 0), icon: Trophy, color: 'from-amber-500 to-orange-500' },
+    { label: 'Avg. Time to Fill', value: statsLoading ? '—' : (s?.avgTimeToFill != null ? `${s.avgTimeToFill}d` : '—'), icon: TrendingUp, color: 'from-green-500 to-emerald-500' },
+  ];
 
   return (
     <div className="max-w-4xl mx-auto">
@@ -92,30 +132,36 @@ export default function ProfilePage() {
       >
         <h3 className="text-lg font-semibold text-zinc-200 mb-5">Recent Activity</h3>
 
-        <div className="space-y-0">
-          {activityTimeline.map((item, idx) => (
-            <div key={idx} className="flex gap-4 relative">
-              {/* Timeline line */}
-              {idx < activityTimeline.length - 1 && (
-                <div className="absolute left-[11px] top-6 w-px h-[calc(100%)] bg-[#27272a]" />
-              )}
+        {activityLoading ? (
+          <p className="text-sm text-zinc-500 text-center py-6">Loading...</p>
+        ) : activity.length === 0 ? (
+          <p className="text-sm text-zinc-500 text-center py-6">No activity recorded yet.</p>
+        ) : (
+          <div className="space-y-0">
+            {activity.map((item, idx) => (
+              <div key={item.log_id} className="flex gap-4 relative">
+                {/* Timeline line */}
+                {idx < activity.length - 1 && (
+                  <div className="absolute left-[11px] top-6 w-px h-[calc(100%)] bg-[#27272a]" />
+                )}
 
-              {/* Dot */}
-              <div className="relative shrink-0 mt-1.5">
-                <div className="w-[9px] h-[9px] rounded-full bg-indigo-500 ring-4 ring-[#0a0a0c]" />
-              </div>
+                {/* Dot */}
+                <div className="relative shrink-0 mt-1.5">
+                  <div className="w-[9px] h-[9px] rounded-full bg-indigo-500 ring-4 ring-[#0a0a0c]" />
+                </div>
 
-              {/* Content */}
-              <div className="pb-6 min-w-0">
-                <p className="text-sm text-zinc-300">{item.action}</p>
-                <div className="flex items-center gap-1.5 mt-1">
-                  <Clock className="w-3 h-3 text-zinc-600" />
-                  <p className="text-xs text-zinc-600">{item.time}</p>
+                {/* Content */}
+                <div className="pb-6 min-w-0">
+                  <p className="text-sm text-zinc-300">{activityLabel(item)}</p>
+                  <div className="flex items-center gap-1.5 mt-1">
+                    <Clock className="w-3 h-3 text-zinc-600" />
+                    <p className="text-xs text-zinc-600">{timeAgo(item.created_at)}</p>
+                  </div>
                 </div>
               </div>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        )}
       </motion.div>
     </div>
   );

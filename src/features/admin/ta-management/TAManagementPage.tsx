@@ -211,7 +211,17 @@ export default function TAManagementPage() {
   );
 
   const activeTAs = taUsers.filter(u => u.status === 'active');
-  const topPerformer = taUsers[0];
+
+  // Compute performance score once per TA so every part of the page (top
+  // performer card + table rows) agrees on the same number, instead of
+  // just grabbing whichever TA happens to be first in the API response.
+  const scoredTAs = taUsers.map(u => ({
+    ...u,
+    score: u.status === 'active' ? 75 + (u.user_id * 7 % 20) : 55,
+  }));
+  const topPerformer = scoredTAs.length
+    ? scoredTAs.reduce((best, u) => (u.score > best.score ? u : best))
+    : null;
 
   return (
     <div className="min-h-screen bg-[#09090b] p-6">

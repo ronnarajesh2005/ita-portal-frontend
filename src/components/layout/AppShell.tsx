@@ -8,7 +8,7 @@ interface AppShellProps {
 
 export default function AppShell({ role }: AppShellProps) {
   return (
-    <div className="flex h-screen overflow-hidden bg-[#09090b] text-[#fafafa]">
+    <div className="flex h-screen overflow-hidden bg-white text-slate-900 dark:bg-[#09090b] dark:text-[#fafafa] transition-colors">
       {/* Sidebar */}
       <Sidebar role={role} />
 

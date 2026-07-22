@@ -48,6 +48,17 @@ export const useUIStore = create<UIState>()(
         theme: state.theme,
         sidebarCollapsed: state.sidebarCollapsed,
       }),
+      // Without this, rehydrating a persisted theme only updates the
+      // Zustand state — it never touches the DOM class, since that side
+      // effect lives inside setTheme/toggleTheme, not in the default
+      // state initializer. The inline script in index.html handles the
+      // very first paint, but this keeps the DOM and store in sync on
+      // every subsequent hydration too (e.g. after a hot reload).
+      onRehydrateStorage: () => (state) => {
+        if (state) {
+          document.documentElement.classList.toggle('dark', state.theme === 'dark');
+        }
+      },
     }
   )
 );

@@ -1,9 +1,10 @@
 import { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  Bot, Send, User, FileText, Search, GitBranch, BarChart3, Plus,
-  Sparkles, Clock, ChevronRight, Paperclip
+  Bot, Send, User, FileText, Search, GitBranch, BarChart3,
+  Sparkles, ChevronRight, Loader2
 } from 'lucide-react';
+import { api } from '../../../lib/api';
 
 // ── Types ──────────────────────────────────────────────────
 
@@ -12,65 +13,70 @@ interface Message {
   role: 'user' | 'ai';
   content: string;
   timestamp: string;
-  structured?: { type: 'table' | 'list'; data: any };
+  isError?: boolean;
 }
+
+type AgentId = 'jr-drafter' | 'screener' | 'pipeline' | 'report';
 
 interface Conversation {
   id: number;
+  agentId: AgentId;
   agent: string;
   agentIcon: typeof FileText;
   agentColor: string;
   topic: string;
-  lastMessage: string;
-  timestamp: string;
   messages: Message[];
 }
 
-// ── Mock Data ──────────────────────────────────────────────
+interface QueryResponse {
+  success: boolean;
+  data: { answer: string; scope: string };
+}
 
-const agents = [
+interface AssistResponse {
+  success: boolean;
+  data: { answer: string };
+}
+
+// ── Agent Definitions ────────────────────────────────────────
+// All four are real Gemini calls grounded in real DB data.
+
+const agents: { id: AgentId; name: string; icon: typeof FileText; color: string; desc: string }[] = [
   { id: 'jr-drafter', name: 'JR Drafter Agent', icon: FileText, color: '#6366f1', desc: 'Create & refine job requisitions' },
-  { id: 'screener', name: 'Screener Agent', icon: Search, color: '#a78bfa', desc: 'Analyze & score candidates' },
-  { id: 'pipeline', name: 'Pipeline Tracker', icon: GitBranch, color: '#22c55e', desc: 'Monitor pipeline & stalls' },
+  { id: 'screener', name: 'Screener Agent', icon: Search, color: '#a78bfa', desc: 'Q&A over already-screened candidates' },
+  { id: 'pipeline', name: 'Pipeline Tracker', icon: GitBranch, color: '#22c55e', desc: 'Q&A over real pipeline & interview data' },
   { id: 'report', name: 'Report Generator', icon: BarChart3, color: '#f59e0b', desc: 'Generate insights & reports' },
 ];
 
-const mockConversations: Conversation[] = [
-  {
-    id: 1, agent: 'JR Drafter Agent', agentIcon: FileText, agentColor: '#6366f1',
-    topic: 'Backend Engineer JR - Nexus Dynamics', lastMessage: 'I\'ve updated the JR with the additional cloud requirements.', timestamp: '10 min ago',
-    messages: [
-      { id: 1, role: 'user', content: 'I need a JR for a Backend Engineer position at Nexus Dynamics. They need someone with strong Node.js and AWS experience.', timestamp: '10:15 AM' },
-      { id: 2, role: 'ai', content: 'I\'ll draft a comprehensive JR for the Backend Engineer role at Nexus Dynamics. Based on their company profile and similar roles, here\'s what I\'ve prepared:\n\n**Role**: Senior Backend Engineer\n**Experience**: 4-7 years\n**Key Skills**: Node.js, AWS, PostgreSQL, Docker, REST APIs\n\nThe full JR has been generated in the JR Workspace. Would you like me to emphasize any particular aspects?', timestamp: '10:16 AM' },
-      { id: 3, role: 'user', content: 'Can you add Kubernetes experience as a requirement and include microservices architecture?', timestamp: '10:20 AM' },
-      { id: 4, role: 'ai', content: 'Done! I\'ve updated the JR with the additional cloud requirements. Here\'s what changed:\n\n✅ Added Kubernetes to required skills\n✅ Added microservices architecture experience\n✅ Updated responsibilities to include container orchestration\n✅ Added preferred qualification: service mesh experience (Istio/Linkerd)\n\nThe JR is now at **v2**. You can review it in the JR Workspace.', timestamp: '10:21 AM' },
-    ],
-  },
-  {
-    id: 2, agent: 'Screener Agent', agentIcon: Search, agentColor: '#a78bfa',
-    topic: 'Frontend Lead Candidate Review', lastMessage: 'Top 3 candidates have been shortlisted with detailed scoring.', timestamp: '2 hrs ago',
-    messages: [
-      { id: 1, role: 'user', content: 'How are the candidates looking for the Frontend Lead position at TechVista?', timestamp: '8:30 AM' },
-      { id: 2, role: 'ai', content: 'I\'ve analyzed 12 candidates against the Frontend Lead JR at TechVista. Here\'s a summary:\n\n🟢 **High Match (>80%)**: 3 candidates\n🟡 **Medium Match (60-80%)**: 5 candidates\n🔴 **Low Match (<60%)**: 4 candidates\n\n**Top 3 Candidates**:\n1. Emily Wang — 94% match (5yr React, led team of 8)\n2. Alex Johnson — 87% match (4yr React, strong TypeScript)\n3. Sophie Laurent — 82% match (6yr frontend, Vue→React transition)\n\nWould you like detailed breakdowns for any candidate?', timestamp: '8:31 AM' },
-      { id: 3, role: 'user', content: 'Show me the detailed comparison between Emily and Alex', timestamp: '8:45 AM' },
-      { id: 4, role: 'ai', content: '**Emily Wang vs Alex Johnson — Detailed Comparison**\n\n| Dimension | Emily (94%) | Alex (87%) |\n|---|---|---|\n| React Exp | 5 years | 4 years |\n| TypeScript | Advanced | Advanced |\n| Team Lead | 8-person team | 3-person team |\n| System Design | Strong | Moderate |\n| Communication | Excellent | Good |\n\n**Recommendation**: Emily has stronger leadership experience and system design skills. Alex excels in hands-on coding and has more open-source contributions. Both are strong candidates — Emily is better suited for the lead role.\n\nTop 3 candidates have been shortlisted with detailed scoring.', timestamp: '8:46 AM' },
-    ],
-  },
-  {
-    id: 3, agent: 'Report Generator', agentIcon: BarChart3, agentColor: '#f59e0b',
-    topic: 'Monthly Hiring Summary', lastMessage: 'Your March summary report is ready for download.', timestamp: '1 day ago',
-    messages: [
-      { id: 1, role: 'user', content: 'Generate my monthly hiring summary for March', timestamp: 'Yesterday, 3:00 PM' },
-      { id: 2, role: 'ai', content: '📊 **March 2024 Hiring Summary — Sarah Mitchell**\n\n**Key Metrics**:\n• Placements: 7 (target: 5) ✅\n• Submissions: 42\n• Conversion Rate: 34%\n• Avg Time to Fill: 18 days\n\n**Client Breakdown**:\n• TechVista: 3 placements\n• Nexus: 2 placements\n• CloudPeak: 1 placement\n• Meridian: 1 placement\n\n**Highlights**:\n🏆 Exceeded placement target by 40%\n📈 Conversion rate up 12% from February\n⚡ Fastest placement: 11 days (Frontend Dev at Nexus)\n\nYour March summary report is ready for download.', timestamp: 'Yesterday, 3:02 PM' },
-    ],
-  },
-];
+const greetings: Record<AgentId, string> = {
+  'jr-drafter': 'Hi! I can help with general JR questions here. For actually drafting or refining a job requisition, head to the JR Workspace — that\'s where changes get saved to the database.',
+  'screener': 'Ask me about candidates that have already been screened via the Screener page — e.g. top matches for a role, or who has skill gaps. I answer from real scores, but I don\'t re-score anyone — those numbers come from the rule-based scorer at screening time, not from me.',
+  'pipeline': 'Ask me about real pipeline and interview data — who\'s been sitting in a stage a while, or what interviews are coming up. Note: this system has no real SLA/deadline field, so I\'ll talk in terms of actual elapsed time, not breach status.',
+  'report': 'Ask me anything about your recruitment data — placements, conversion rates, stalled JRs, client hiring. I\'ll answer using your real numbers, powered by Gemini.',
+};
+
+const suggestedByAgent: Record<AgentId, string[]> = {
+  'jr-drafter': ['What makes a good JR?', 'How should I describe a senior role?'],
+  'screener': ['Who are my top scored candidates?', 'Any candidates with big skill gaps?'],
+  'pipeline': ['Who has been in a stage the longest?', 'What interviews are coming up?'],
+  'report': ['My placement ratio this month', 'Which JRs have stalled?', 'Client-wise hiring velocity'],
+};
+
+const endpointByAgent: Record<AgentId, string> = {
+  'jr-drafter': '/ai/assist',
+  'screener': '/ai/screener-query',
+  'pipeline': '/ai/pipeline-query',
+  'report': '/ai/report-query',
+};
+
+let nextConvId = 1;
+let nextMsgId = 1;
 
 // ── Main Page ──────────────────────────────────────────────
 
 export default function AIConversationsPage() {
-  const [conversations] = useState(mockConversations);
-  const [selectedConv, setSelectedConv] = useState<Conversation | null>(mockConversations[0]);
+  const [conversations, setConversations] = useState<Conversation[]>([]);
+  const [selectedConv, setSelectedConv] = useState<Conversation | null>(null);
   const [inputValue, setInputValue] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [isTyping, setIsTyping] = useState(false);
@@ -80,27 +86,85 @@ export default function AIConversationsPage() {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [selectedConv?.messages]);
 
-  const handleSend = () => {
+  const startConversation = (agentDef: typeof agents[number]) => {
+    const conv: Conversation = {
+      id: nextConvId++,
+      agentId: agentDef.id,
+      agent: agentDef.name,
+      agentIcon: agentDef.icon,
+      agentColor: agentDef.color,
+      topic: 'New conversation',
+      messages: [
+        {
+          id: nextMsgId++,
+          role: 'ai',
+          content: greetings[agentDef.id],
+          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        },
+      ],
+    };
+    setConversations((prev) => [conv, ...prev]);
+    setSelectedConv(conv);
+  };
+
+  const updateConv = (updated: Conversation) => {
+    setConversations((prev) => prev.map((c) => (c.id === updated.id ? updated : c)));
+    setSelectedConv(updated);
+  };
+
+  const handleSend = async () => {
     if (!inputValue.trim() || !selectedConv) return;
-    const newMsg: Message = {
-      id: Date.now(), role: 'user', content: inputValue,
+    const content = inputValue;
+    setInputValue('');
+
+    const userMsg: Message = {
+      id: nextMsgId++,
+      role: 'user',
+      content,
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
     };
-    selectedConv.messages.push(newMsg);
-    setInputValue('');
+    let working: Conversation = {
+      ...selectedConv,
+      topic: selectedConv.messages.length <= 1 ? content.slice(0, 40) : selectedConv.topic,
+      messages: [...selectedConv.messages, userMsg],
+    };
+    updateConv(working);
     setIsTyping(true);
 
-    setTimeout(() => {
+    const endpoint = endpointByAgent[selectedConv.agentId];
+
+    try {
+      let answer: string;
+      if (selectedConv.agentId === 'jr-drafter') {
+        const res = await api.post<AssistResponse>(endpoint, { message: content, agent: 'JR Drafter' });
+        answer = res.data.answer;
+      } else {
+        const res = await api.post<QueryResponse>(endpoint, { question: content });
+        answer = res.data.answer;
+      }
+
       const aiMsg: Message = {
-        id: Date.now() + 1, role: 'ai',
-        content: 'I understand your request. Let me process that for you. I\'ll have the updated results ready shortly.',
+        id: nextMsgId++,
+        role: 'ai',
+        content: answer,
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       };
-      selectedConv.messages.push(aiMsg);
+      working = { ...working, messages: [...working.messages, aiMsg] };
+      updateConv(working);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Something went wrong';
+      const aiMsg: Message = {
+        id: nextMsgId++,
+        role: 'ai',
+        content: `Error: ${message}`,
+        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        isError: true,
+      };
+      working = { ...working, messages: [...working.messages, aiMsg] };
+      updateConv(working);
+    } finally {
       setIsTyping(false);
-      setSelectedConv({ ...selectedConv });
-    }, 1500);
-    setSelectedConv({ ...selectedConv });
+    }
   };
 
   const filteredConversations = conversations.filter((c) =>
@@ -108,75 +172,62 @@ export default function AIConversationsPage() {
     c.agent.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
-  const getQuickActions = () => {
-    if (!selectedConv) return [];
-    if (selectedConv.agent.includes('JR')) return ['Regenerate JR', 'Add more skills', 'Change experience level'];
-    if (selectedConv.agent.includes('Screener')) return ['Show top candidates', 'Compare candidates', 'Export shortlist'];
-    if (selectedConv.agent.includes('Pipeline')) return ['Show stalled candidates', 'SLA violations', 'Pipeline summary'];
-    return ['Generate report', 'Export data', 'Schedule report'];
-  };
+  const quickActions = selectedConv ? suggestedByAgent[selectedConv.agentId] : [];
 
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex gap-4 h-[calc(100vh-7rem)]">
       {/* ── Left Panel: Conversation List ── */}
-      <div className="w-80 shrink-0 flex flex-col rounded-xl border border-white/[0.06] bg-white/[0.03] backdrop-blur-xl overflow-hidden">
-        <div className="p-4 border-b border-white/[0.06]">
+      <div className="w-80 shrink-0 flex flex-col rounded-xl border border-blue-100 dark:border-white/[0.06] bg-white dark:bg-white/[0.03] backdrop-blur-xl overflow-hidden">
+        <div className="p-4 border-b border-blue-100 dark:border-white/[0.06]">
           <div className="flex items-center justify-between mb-3">
-            <h2 className="text-sm font-semibold text-zinc-200">Conversations</h2>
-            <button className="p-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 transition-colors">
-              <Plus className="w-4 h-4 text-white" />
-            </button>
+            <h2 className="text-sm font-semibold text-slate-800 dark:text-zinc-200">Conversations</h2>
           </div>
           <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-zinc-600" />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400 dark:text-zinc-600" />
             <input
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search conversations..."
-              className="w-full pl-9 pr-3 py-2 rounded-lg bg-white/5 border border-white/10 text-xs text-zinc-200 placeholder:text-zinc-600 focus:border-indigo-500 focus:outline-none"
+              className="w-full pl-9 pr-3 py-2 rounded-lg bg-blue-50 dark:bg-white/5 border border-blue-100 dark:border-white/10 text-xs text-slate-900 dark:text-zinc-200 placeholder:text-slate-400 dark:placeholder:text-zinc-600 focus:border-indigo-500 focus:outline-none"
             />
           </div>
+          <p className="text-[9px] text-slate-400 dark:text-zinc-600 mt-2">Conversations aren't saved between sessions yet — no chat history table exists.</p>
         </div>
 
         <div className="flex-1 overflow-y-auto">
-          {/* Agent Groups */}
-          {agents.map((agent) => {
-            const agentConvs = filteredConversations.filter((c) => c.agent === agent.name);
-            if (agentConvs.length === 0) return null;
-            return (
-              <div key={agent.id}>
-                <div className="px-4 py-2 flex items-center gap-2">
-                  <agent.icon className="w-3 h-3" style={{ color: agent.color }} />
-                  <span className="text-[10px] font-semibold uppercase tracking-wider" style={{ color: agent.color }}>{agent.name}</span>
-                </div>
-                {agentConvs.map((conv) => (
-                  <div
-                    key={conv.id}
-                    onClick={() => setSelectedConv(conv)}
-                    className={`mx-2 mb-1 p-3 rounded-lg cursor-pointer transition-all ${selectedConv?.id === conv.id ? 'bg-white/[0.06] border border-white/[0.1]' : 'hover:bg-white/[0.03] border border-transparent'}`}
-                  >
-                    <p className="text-xs font-medium text-zinc-200 truncate">{conv.topic}</p>
-                    <p className="text-[10px] text-zinc-500 truncate mt-1">{conv.lastMessage}</p>
-                    <p className="text-[9px] text-zinc-600 mt-1">{conv.timestamp}</p>
+          {/* Existing Conversations */}
+          {filteredConversations.length > 0 && (
+            <div className="p-2">
+              {filteredConversations.map((conv) => (
+                <div
+                  key={conv.id}
+                  onClick={() => setSelectedConv(conv)}
+                  className={`mb-1 p-3 rounded-lg cursor-pointer transition-all flex items-start gap-2 ${selectedConv?.id === conv.id ? 'bg-blue-50 dark:bg-white/[0.06] border border-blue-100 dark:border-white/[0.1]' : 'hover:bg-blue-50/60 dark:hover:bg-white/[0.03] border border-transparent'}`}
+                >
+                  <conv.agentIcon className="w-3.5 h-3.5 mt-0.5 shrink-0" style={{ color: conv.agentColor }} />
+                  <div className="min-w-0">
+                    <p className="text-[10px] font-semibold uppercase tracking-wider" style={{ color: conv.agentColor }}>{conv.agent}</p>
+                    <p className="text-xs text-slate-700 dark:text-zinc-300 truncate mt-0.5">{conv.topic}</p>
                   </div>
-                ))}
-              </div>
-            );
-          })}
+                </div>
+              ))}
+            </div>
+          )}
 
           {/* Start New Section */}
-          <div className="p-4 border-t border-white/[0.06] mt-2">
-            <p className="text-[10px] text-zinc-500 uppercase tracking-wider mb-3">Start New Conversation</p>
+          <div className="p-4 border-t border-blue-100 dark:border-white/[0.06] mt-2">
+            <p className="text-[10px] text-slate-500 dark:text-zinc-500 uppercase tracking-wider mb-3">Start New Conversation</p>
             <div className="space-y-2">
               {agents.map((agent) => (
-                <button key={agent.id} className="w-full flex items-center gap-3 p-2.5 rounded-lg hover:bg-white/[0.04] transition-colors group">
+                <button key={agent.id} onClick={() => startConversation(agent)} className="w-full flex items-center gap-3 p-2.5 rounded-lg hover:bg-blue-50 dark:hover:bg-white/[0.04] transition-colors group">
                   <div className="w-8 h-8 rounded-lg flex items-center justify-center" style={{ backgroundColor: `${agent.color}15` }}>
                     <agent.icon className="w-4 h-4" style={{ color: agent.color }} />
                   </div>
-                  <div className="text-left">
-                    <p className="text-xs font-medium text-zinc-300">{agent.name}</p>
-                    <p className="text-[10px] text-zinc-600">{agent.desc}</p>
+                  <div className="text-left flex-1 min-w-0">
+                    <p className="text-xs font-medium text-slate-700 dark:text-zinc-300">{agent.name}</p>
+                    <p className="text-[10px] text-slate-400 dark:text-zinc-600 truncate">{agent.desc}</p>
                   </div>
+                  <ChevronRight className="w-3.5 h-3.5 text-slate-300 dark:text-zinc-600 opacity-0 group-hover:opacity-100 transition-opacity" />
                 </button>
               ))}
             </div>
@@ -185,24 +236,24 @@ export default function AIConversationsPage() {
       </div>
 
       {/* ── Right Panel: Chat ── */}
-      <div className="flex-1 rounded-xl border border-white/[0.06] bg-white/[0.03] backdrop-blur-xl overflow-hidden flex flex-col">
+      <div className="flex-1 rounded-xl border border-blue-100 dark:border-white/[0.06] bg-white dark:bg-white/[0.03] backdrop-blur-xl overflow-hidden flex flex-col">
         {selectedConv ? (
           <>
             {/* Chat Header */}
-            <div className="flex items-center gap-3 px-5 py-4 border-b border-white/[0.06]">
+            <div className="flex items-center gap-3 px-5 py-4 border-b border-blue-100 dark:border-white/[0.06]">
               <div className="w-10 h-10 rounded-xl flex items-center justify-center" style={{ backgroundColor: `${selectedConv.agentColor}15` }}>
                 <selectedConv.agentIcon className="w-5 h-5" style={{ color: selectedConv.agentColor }} />
               </div>
               <div>
-                <h3 className="text-sm font-semibold text-zinc-200">{selectedConv.agent}</h3>
-                <p className="text-xs text-zinc-500">{selectedConv.topic}</p>
+                <h3 className="text-sm font-semibold text-slate-800 dark:text-zinc-200">{selectedConv.agent}</h3>
+                <p className="text-xs text-slate-500 dark:text-zinc-500">{selectedConv.topic}</p>
               </div>
               <div className="ml-auto flex items-center gap-2">
                 <span className="relative flex h-2 w-2">
                   <span className="animate-ping absolute inline-flex h-full w-full rounded-full opacity-75" style={{ backgroundColor: selectedConv.agentColor }} />
                   <span className="relative inline-flex rounded-full h-2 w-2" style={{ backgroundColor: selectedConv.agentColor }} />
                 </span>
-                <span className="text-[10px] text-emerald-400">Active</span>
+                <span className="text-[10px] text-emerald-600 dark:text-emerald-400">Powered by Gemini</span>
               </div>
             </div>
 
@@ -215,15 +266,15 @@ export default function AIConversationsPage() {
                       <Bot className="w-4 h-4" style={{ color: selectedConv.agentColor }} />
                     </div>
                   )}
-                  <div className={`max-w-[75%] px-4 py-3 rounded-xl text-sm leading-relaxed ${msg.role === 'ai' ? 'bg-white/[0.04] border border-white/[0.06] text-zinc-300' : 'bg-indigo-600 text-white'}`}
-                    style={msg.role === 'ai' ? { borderColor: `${selectedConv.agentColor}20` } : undefined}
+                  <div className={`max-w-[75%] px-4 py-3 rounded-xl text-sm leading-relaxed ${msg.isError ? 'bg-red-50 dark:bg-red-500/5 border border-red-200 dark:border-red-500/20 text-red-600 dark:text-red-400' : msg.role === 'ai' ? 'bg-blue-50/60 dark:bg-white/[0.04] border border-blue-100 dark:border-white/[0.06] text-slate-700 dark:text-zinc-300' : 'bg-indigo-600 text-white'}`}
+                    style={msg.role === 'ai' && !msg.isError ? { borderColor: `${selectedConv.agentColor}20` } : undefined}
                   >
                     <div className="whitespace-pre-wrap">{msg.content}</div>
-                    <p className={`text-[9px] mt-2 ${msg.role === 'ai' ? 'text-zinc-600' : 'text-indigo-200'}`}>{msg.timestamp}</p>
+                    <p className={`text-[9px] mt-2 ${msg.role === 'ai' ? 'text-slate-400 dark:text-zinc-600' : 'text-indigo-200'}`}>{msg.timestamp}</p>
                   </div>
                   {msg.role === 'user' && (
-                    <div className="w-8 h-8 rounded-lg bg-zinc-700 flex items-center justify-center shrink-0 mt-1">
-                      <User className="w-4 h-4 text-zinc-300" />
+                    <div className="w-8 h-8 rounded-lg bg-slate-300 dark:bg-zinc-700 flex items-center justify-center shrink-0 mt-1">
+                      <User className="w-4 h-4 text-slate-600 dark:text-zinc-300" />
                     </div>
                   )}
                 </motion.div>
@@ -233,12 +284,9 @@ export default function AIConversationsPage() {
                   <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0" style={{ backgroundColor: `${selectedConv.agentColor}15` }}>
                     <Bot className="w-4 h-4" style={{ color: selectedConv.agentColor }} />
                   </div>
-                  <div className="px-4 py-3 rounded-xl bg-white/[0.04] border" style={{ borderColor: `${selectedConv.agentColor}20` }}>
-                    <div className="flex gap-1">
-                      <span className="w-2 h-2 rounded-full animate-bounce [animation-delay:0ms]" style={{ backgroundColor: selectedConv.agentColor }} />
-                      <span className="w-2 h-2 rounded-full animate-bounce [animation-delay:150ms]" style={{ backgroundColor: selectedConv.agentColor }} />
-                      <span className="w-2 h-2 rounded-full animate-bounce [animation-delay:300ms]" style={{ backgroundColor: selectedConv.agentColor }} />
-                    </div>
+                  <div className="px-4 py-3 rounded-xl bg-blue-50/60 dark:bg-white/[0.04] border flex items-center gap-2" style={{ borderColor: `${selectedConv.agentColor}20` }}>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" style={{ color: selectedConv.agentColor }} />
+                    <span className="text-xs text-slate-500 dark:text-zinc-400">Thinking...</span>
                   </div>
                 </div>
               )}
@@ -246,29 +294,28 @@ export default function AIConversationsPage() {
             </div>
 
             {/* Quick Actions */}
-            <div className="px-5 pb-2 flex gap-2 flex-wrap">
-              {getQuickActions().map((action) => (
-                <button key={action} onClick={() => setInputValue(action)} className="text-[10px] px-2.5 py-1 rounded-full border text-zinc-400 hover:bg-white/5 transition-colors" style={{ borderColor: `${selectedConv.agentColor}30` }}>
-                  {action}
-                </button>
-              ))}
-            </div>
+            {quickActions.length > 0 && (
+              <div className="px-5 pb-2 flex gap-2 flex-wrap">
+                {quickActions.map((action) => (
+                  <button key={action} onClick={() => setInputValue(action)} className="text-[10px] px-2.5 py-1 rounded-full border text-slate-500 dark:text-zinc-400 hover:bg-blue-50 dark:hover:bg-white/5 transition-colors" style={{ borderColor: `${selectedConv.agentColor}30` }}>
+                    {action}
+                  </button>
+                ))}
+              </div>
+            )}
 
             {/* Input */}
-            <div className="p-4 border-t border-white/[0.06]">
+            <div className="p-4 border-t border-blue-100 dark:border-white/[0.06]">
               <div className="flex gap-2">
-                <button className="px-3 py-2.5 rounded-lg bg-white/5 border border-white/10 text-zinc-500 hover:bg-white/10 transition-all">
-                  <Paperclip className="w-4 h-4" />
-                </button>
                 <input
                   value={inputValue}
                   onChange={(e) => setInputValue(e.target.value)}
-                  onKeyDown={(e) => e.key === 'Enter' && handleSend()}
+                  onKeyDown={(e) => e.key === 'Enter' && !isTyping && handleSend()}
                   placeholder={`Message ${selectedConv.agent}...`}
-                  className="flex-1 px-4 py-2.5 rounded-lg bg-white/5 border border-white/10 text-sm text-zinc-200 placeholder:text-zinc-600 focus:border-indigo-500 focus:outline-none"
+                  className="flex-1 px-4 py-2.5 rounded-lg bg-blue-50 dark:bg-white/5 border border-blue-100 dark:border-white/10 text-sm text-slate-900 dark:text-zinc-200 placeholder:text-slate-400 dark:placeholder:text-zinc-600 focus:border-indigo-500 focus:outline-none"
                 />
-                <button onClick={handleSend} disabled={!inputValue.trim()} className="px-4 py-2.5 rounded-lg bg-indigo-600 text-white hover:bg-indigo-500 disabled:opacity-30 transition-all">
-                  <Send className="w-4 h-4" />
+                <button onClick={handleSend} disabled={!inputValue.trim() || isTyping} className="px-4 py-2.5 rounded-lg bg-indigo-600 text-white hover:bg-indigo-500 disabled:opacity-30 transition-all">
+                  {isTyping ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
                 </button>
               </div>
             </div>
@@ -277,16 +324,16 @@ export default function AIConversationsPage() {
           /* Empty State */
           <div className="flex-1 flex items-center justify-center">
             <div className="text-center max-w-sm">
-              <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-indigo-500/10 to-purple-500/10 border border-purple-500/10 flex items-center justify-center mx-auto mb-4">
-                <Sparkles className="w-8 h-8 text-purple-400" />
+              <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-indigo-500/10 to-purple-500/10 border border-purple-200 dark:border-purple-500/10 flex items-center justify-center mx-auto mb-4">
+                <Sparkles className="w-8 h-8 text-purple-500 dark:text-purple-400" />
               </div>
-              <h3 className="text-lg font-semibold text-zinc-300">Start a Conversation</h3>
-              <p className="text-sm text-zinc-500 mt-2">Select an existing conversation or start a new one with any AI agent.</p>
+              <h3 className="text-lg font-semibold text-slate-700 dark:text-zinc-300">Start a Conversation</h3>
+              <p className="text-sm text-slate-500 dark:text-zinc-500 mt-2">Pick an agent below to start — all four are real AI, powered by Gemini and grounded in your real data.</p>
               <div className="grid grid-cols-2 gap-3 mt-6">
                 {agents.map((agent) => (
-                  <button key={agent.id} className="p-4 rounded-xl border border-white/[0.06] bg-white/[0.03] hover:bg-white/[0.06] transition-all text-center">
+                  <button key={agent.id} onClick={() => startConversation(agent)} className="p-4 rounded-xl border border-blue-100 dark:border-white/[0.06] bg-white dark:bg-white/[0.03] hover:bg-blue-50 dark:hover:bg-white/[0.06] transition-all text-center">
                     <agent.icon className="w-6 h-6 mx-auto mb-2" style={{ color: agent.color }} />
-                    <p className="text-xs font-medium text-zinc-300">{agent.name}</p>
+                    <p className="text-xs font-medium text-slate-700 dark:text-zinc-300">{agent.name}</p>
                   </button>
                 ))}
               </div>

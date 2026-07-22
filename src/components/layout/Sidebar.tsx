@@ -82,12 +82,12 @@ export default function Sidebar({ role }: SidebarProps) {
 
   return (
     <motion.aside
-      className="relative flex flex-col h-screen border-r border-[#27272a] bg-[#09090b] select-none z-30"
+      className="relative flex flex-col h-screen border-r border-blue-100 bg-white dark:border-[#27272a] dark:bg-[#09090b] select-none z-30 transition-colors"
       animate={{ width: collapsed ? 64 : 240 }}
       transition={{ duration: 0.25, ease: [0.4, 0, 0.2, 1] }}
     >
       {/* Logo */}
-      <div className="flex items-center h-16 px-4 border-b border-[#27272a] shrink-0">
+      <div className="flex items-center h-16 px-4 border-b border-blue-100 dark:border-[#27272a] shrink-0">
         <div className="flex items-center gap-2 overflow-hidden">
           <div className="flex items-center justify-center w-8 h-8 rounded-lg bg-gradient-to-br from-indigo-500 to-purple-600 shrink-0">
             <span className="text-sm font-bold text-white">I</span>
@@ -99,7 +99,7 @@ export default function Sidebar({ role }: SidebarProps) {
                 animate={{ opacity: 1, x: 0 }}
                 exit={{ opacity: 0, x: -10 }}
                 transition={{ duration: 0.15 }}
-                className="text-lg font-bold bg-gradient-to-r from-indigo-400 to-purple-400 bg-clip-text text-transparent whitespace-nowrap"
+                className="text-lg font-bold bg-gradient-to-r from-indigo-500 to-purple-500 dark:from-indigo-400 dark:to-purple-400 bg-clip-text text-transparent whitespace-nowrap"
               >
                 ITA Portal
               </motion.span>
@@ -118,7 +118,7 @@ export default function Sidebar({ role }: SidebarProps) {
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
                   exit={{ opacity: 0 }}
-                  className="px-3 mb-2 text-[10px] font-semibold uppercase tracking-widest text-zinc-500"
+                  className="px-3 mb-2 text-[10px] font-semibold uppercase tracking-widest text-slate-400 dark:text-zinc-500"
                 >
                   {group.label}
                 </motion.p>
@@ -132,8 +132,8 @@ export default function Sidebar({ role }: SidebarProps) {
                     className={({ isActive }) =>
                       `group relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-all duration-200 ${
                         isActive
-                          ? 'bg-indigo-500/10 text-indigo-400'
-                          : 'text-zinc-400 hover:bg-[#18181b] hover:text-zinc-200'
+                          ? 'bg-indigo-50 text-indigo-600 dark:bg-indigo-500/10 dark:text-indigo-400'
+                          : 'text-slate-500 hover:bg-blue-50 hover:text-slate-800 dark:text-zinc-400 dark:hover:bg-[#18181b] dark:hover:text-zinc-200'
                       }`
                     }
                   >
@@ -178,7 +178,7 @@ export default function Sidebar({ role }: SidebarProps) {
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
-                className="px-3 mb-2 text-[10px] font-semibold uppercase tracking-widest text-zinc-500"
+                className="px-3 mb-2 text-[10px] font-semibold uppercase tracking-widest text-slate-400 dark:text-zinc-500"
               >
                 Account
               </motion.p>
@@ -192,8 +192,8 @@ export default function Sidebar({ role }: SidebarProps) {
                   className={({ isActive }) =>
                     `group relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-all duration-200 ${
                       isActive
-                        ? 'bg-indigo-500/10 text-indigo-400'
-                        : 'text-zinc-400 hover:bg-[#18181b] hover:text-zinc-200'
+                        ? 'bg-indigo-50 text-indigo-600 dark:bg-indigo-500/10 dark:text-indigo-400'
+                        : 'text-slate-500 hover:bg-blue-50 hover:text-slate-800 dark:text-zinc-400 dark:hover:bg-[#18181b] dark:hover:text-zinc-200'
                     }`
                   }
                 >
@@ -230,8 +230,8 @@ export default function Sidebar({ role }: SidebarProps) {
       </nav>
 
       {/* User info card */}
-      <div className="border-t border-[#27272a] p-2 shrink-0">
-        <div className="flex items-center gap-3 rounded-lg p-2 hover:bg-[#18181b] transition-colors">
+      <div className="border-t border-blue-100 dark:border-[#27272a] p-2 shrink-0">
+        <div className="flex items-center gap-3 rounded-lg p-2 hover:bg-blue-50 dark:hover:bg-[#18181b] transition-colors">
           <div className="w-8 h-8 rounded-full bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-white text-xs font-bold shrink-0">
             {user?.name?.charAt(0) ?? 'U'}
           </div>
@@ -244,10 +244,10 @@ export default function Sidebar({ role }: SidebarProps) {
                 transition={{ duration: 0.15 }}
                 className="flex-1 min-w-0 overflow-hidden"
               >
-                <p className="text-sm font-medium text-zinc-200 truncate">
+                <p className="text-sm font-medium text-slate-800 dark:text-zinc-200 truncate">
                   {user?.name ?? 'User'}
                 </p>
-                <p className="text-xs text-zinc-500 truncate capitalize">
+                <p className="text-xs text-slate-500 dark:text-zinc-500 truncate capitalize">
                   {user?.role ?? 'Unknown'}
                 </p>
               </motion.div>
@@ -260,7 +260,7 @@ export default function Sidebar({ role }: SidebarProps) {
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
                 onClick={logout}
-                className="p-1.5 rounded-md text-zinc-500 hover:text-red-400 hover:bg-red-400/10 transition-colors shrink-0"
+                className="p-1.5 rounded-md text-slate-400 hover:text-red-500 hover:bg-red-50 dark:text-zinc-500 dark:hover:text-red-400 dark:hover:bg-red-400/10 transition-colors shrink-0"
                 title="Logout"
               >
                 <LogOut className="w-4 h-4" />
@@ -271,10 +271,10 @@ export default function Sidebar({ role }: SidebarProps) {
       </div>
 
       {/* Collapse toggle */}
-      <div className="border-t border-[#27272a] p-2 shrink-0">
+      <div className="border-t border-blue-100 dark:border-[#27272a] p-2 shrink-0">
         <button
           onClick={toggleSidebar}
-          className="flex items-center justify-center w-full rounded-lg p-2 text-zinc-500 hover:text-zinc-200 hover:bg-[#18181b] transition-colors"
+          className="flex items-center justify-center w-full rounded-lg p-2 text-slate-400 hover:text-slate-800 hover:bg-blue-50 dark:text-zinc-500 dark:hover:text-zinc-200 dark:hover:bg-[#18181b] transition-colors"
           title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
         >
           {collapsed ? (

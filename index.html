@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" class="dark">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/vite.svg" />
@@ -13,6 +13,31 @@
       rel="stylesheet"
     />
     <title>ITA Portal</title>
+    <script>
+      // Anti-flash: apply the correct theme class before React even
+      // mounts, by reading the same localStorage key uiStore.ts persists
+      // to. Without this, the page would flash the wrong theme on every
+      // load until React hydrates and Zustand's persist middleware runs.
+      // Defaults to dark if nothing is stored yet, matching uiStore.ts's
+      // default theme: 'dark'.
+      (function () {
+        try {
+          var raw = localStorage.getItem('ita-ui-storage');
+          var theme = 'dark';
+          if (raw) {
+            var parsed = JSON.parse(raw);
+            if (parsed && parsed.state && parsed.state.theme) {
+              theme = parsed.state.theme;
+            }
+          }
+          if (theme === 'dark') {
+            document.documentElement.classList.add('dark');
+          }
+        } catch (e) {
+          document.documentElement.classList.add('dark');
+        }
+      })();
+    </script>
   </head>
   <body class="bg-bg-primary text-text-primary antialiased">
     <div id="root"></div>

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { motion } from 'framer-motion';
+import { useNavigate } from 'react-router-dom';
 import {
   Users, Briefcase, Calendar, TrendingUp, Activity,
   AlertTriangle, Bot, ArrowUpRight, ArrowDownRight, Clock,
@@ -72,6 +73,7 @@ function MetricCard({ label, value, trend, icon: Icon, color, loading }: {
 }
 
 export default function AdminDashboardPage() {
+  const navigate = useNavigate();
   const [refreshing, setRefreshing] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
 
@@ -370,7 +372,9 @@ export default function AdminDashboardPage() {
         <motion.div variants={item} className="rounded-xl border border-white/[0.06] bg-white/[0.03] backdrop-blur-xl p-5">
           <div className="flex items-center justify-between mb-4">
             <h3 className="text-sm font-semibold text-zinc-200 flex items-center gap-2"><Building2 className="w-4 h-4 text-indigo-400" /> Client Activity</h3>
-            <button className="text-xs text-indigo-400 hover:text-indigo-300 flex items-center gap-1">View all <ChevronRight className="w-3 h-3" /></button>
+            <button onClick={() => navigate('/admin/clients')} className="text-xs text-indigo-400 hover:text-indigo-300 flex items-center gap-1">
+              View all <ChevronRight className="w-3 h-3" />
+            </button>
           </div>
           <div className="space-y-3">
             {isLoading ? (

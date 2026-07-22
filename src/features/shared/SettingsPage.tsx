@@ -16,8 +16,6 @@ export default function SettingsPage() {
   const [activeTab, setActiveTab] = useState<Tab>('profile');
   const [isSaving, setIsSaving] = useState(false);
   const user = useAuthStore((s) => s.user);
-  const theme = useUIStore((s) => s.theme);
-  const toggleTheme = useUIStore((s) => s.toggleTheme);
   const sidebarCollapsed = useUIStore((s) => s.sidebarCollapsed);
   const setSidebarCollapsed = useUIStore((s) => s.setSidebarCollapsed);
 
@@ -135,28 +133,6 @@ export default function SettingsPage() {
           animate={{ opacity: 1, y: 0 }}
           className="space-y-6"
         >
-          <div className="rounded-2xl border border-[#27272a] bg-[#0a0a0c]/80 backdrop-blur-sm p-6">
-            <h3 className="text-lg font-semibold text-zinc-200 mb-4">Theme</h3>
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-zinc-300">Dark mode</p>
-                <p className="text-xs text-zinc-500 mt-0.5">Toggle between light and dark themes</p>
-              </div>
-              <button
-                onClick={toggleTheme}
-                className={`relative w-12 h-7 rounded-full transition-colors ${
-                  theme === 'dark' ? 'bg-indigo-600' : 'bg-[#27272a]'
-                }`}
-              >
-                <div
-                  className={`absolute top-1 w-5 h-5 rounded-full bg-white transition-transform ${
-                    theme === 'dark' ? 'left-6' : 'left-1'
-                  }`}
-                />
-              </button>
-            </div>
-          </div>
-
           <div className="rounded-2xl border border-[#27272a] bg-[#0a0a0c]/80 backdrop-blur-sm p-6">
             <h3 className="text-lg font-semibold text-zinc-200 mb-4">Sidebar</h3>
             <div className="flex items-center justify-between">
