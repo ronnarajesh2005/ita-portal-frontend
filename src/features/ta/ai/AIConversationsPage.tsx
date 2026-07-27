@@ -1,8 +1,8 @@
-import { useState, useRef, useEffect } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { useState, useRef, useEffect, type MouseEvent } from 'react';
+import { motion } from 'framer-motion';
 import {
   Bot, Send, User, FileText, Search, GitBranch, BarChart3,
-  Sparkles, ChevronRight, Loader2
+  Sparkles, ChevronRight, Loader2, Trash2
 } from 'lucide-react';
 import { api } from '../../../lib/api';
 
@@ -26,6 +26,7 @@ interface Conversation {
   agentColor: string;
   topic: string;
   messages: Message[];
+  loaded?: boolean; // whether this conversation's messages have been fetched
 }
 
 interface QueryResponse {
@@ -38,6 +39,25 @@ interface AssistResponse {
   data: { answer: string };
 }
 
+// Shapes returned by the /conversations endpoints.
+interface ConvRow {
+  conversation_id: number;
+  agent_id: AgentId;
+  agent_name: string;
+  topic: string;
+  created_at: string;
+  updated_at: string;
+}
+interface MsgRow {
+  message_id: number;
+  role: 'user' | 'ai';
+  content: string;
+  is_error: number;
+  created_at: string;
+}
+interface ListResponse { success: boolean; data: ConvRow[]; }
+interface ConvWithMessages { success: boolean; data: { conversation: ConvRow; messages: MsgRow[] }; }
+
 // ── Agent Definitions ────────────────────────────────────────
 // All four are real Gemini calls grounded in real DB data.
 
@@ -47,6 +67,12 @@ const agents: { id: AgentId; name: string; icon: typeof FileText; color: string;
   { id: 'pipeline', name: 'Pipeline Tracker', icon: GitBranch, color: '#22c55e', desc: 'Q&A over real pipeline & interview data' },
   { id: 'report', name: 'Report Generator', icon: BarChart3, color: '#f59e0b', desc: 'Generate insights & reports' },
 ];
+
+// agent_id -> definition, so a conversation loaded from the DB (which only
+// stores the id) can recover its icon/colour.
+const agentById: Record<string, typeof agents[number]> = Object.fromEntries(
+  agents.map((a) => [a.id, a])
+);
 
 const greetings: Record<AgentId, string> = {
   'jr-drafter': 'Hi! I can help with general JR questions here. For actually drafting or refining a job requisition, head to the JR Workspace — that\'s where changes get saved to the database.',
@@ -69,8 +95,32 @@ const endpointByAgent: Record<AgentId, string> = {
   'report': '/ai/report-query',
 };
 
-let nextConvId = 1;
-let nextMsgId = 1;
+// ── Helpers ────────────────────────────────────────────────
+
+const fmtTime = (iso?: string) =>
+  (iso ? new Date(iso) : new Date()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+const toMessage = (m: MsgRow): Message => ({
+  id: m.message_id,
+  role: m.role,
+  content: m.content,
+  timestamp: fmtTime(m.created_at),
+  isError: !!m.is_error,
+});
+
+const toConversation = (row: ConvRow, messages: Message[] = [], loaded = false): Conversation => {
+  const def = agentById[row.agent_id] ?? agents[0]!;
+  return {
+    id: row.conversation_id,
+    agentId: row.agent_id,
+    agent: row.agent_name,
+    agentIcon: def.icon,
+    agentColor: def.color,
+    topic: row.topic,
+    messages,
+    loaded,
+  };
+};
 
 // ── Main Page ──────────────────────────────────────────────
 
@@ -80,48 +130,110 @@ export default function AIConversationsPage() {
   const [inputValue, setInputValue] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [isTyping, setIsTyping] = useState(false);
+  // Flips to true if any save/load call fails, so we tell the user their
+  // history isn't persisting rather than silently pretending it is.
+  const [persistError, setPersistError] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  // Client-side ids for optimistic messages shown before a reload replaces
+  // them with real DB ids. Negative so they never collide with server ids.
+  const tmpIdRef = useRef(-1);
+  const tmpId = () => tmpIdRef.current--;
+
+  // Load this user's saved conversations on mount.
+  useEffect(() => {
+    (async () => {
+      try {
+        const res = await api.get<ListResponse>('/conversations');
+        setConversations(res.data.map((r) => toConversation(r)));
+      } catch {
+        setPersistError(true);
+      }
+    })();
+  }, []);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [selectedConv?.messages]);
-
-  const startConversation = (agentDef: typeof agents[number]) => {
-    const conv: Conversation = {
-      id: nextConvId++,
-      agentId: agentDef.id,
-      agent: agentDef.name,
-      agentIcon: agentDef.icon,
-      agentColor: agentDef.color,
-      topic: 'New conversation',
-      messages: [
-        {
-          id: nextMsgId++,
-          role: 'ai',
-          content: greetings[agentDef.id],
-          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        },
-      ],
-    };
-    setConversations((prev) => [conv, ...prev]);
-    setSelectedConv(conv);
-  };
 
   const updateConv = (updated: Conversation) => {
     setConversations((prev) => prev.map((c) => (c.id === updated.id ? updated : c)));
     setSelectedConv(updated);
   };
 
+  // Best-effort persist: never blocks the UI, but records that saving broke.
+  const persist = (call: () => Promise<unknown>) => {
+    call().catch(() => setPersistError(true));
+  };
+
+  // Delete a conversation (and its messages). Removes it optimistically;
+  // only calls the server for persisted (positive-id) conversations.
+  const removeConversation = async (conv: Conversation, e: MouseEvent) => {
+    e.stopPropagation(); // don't also select the row
+    setConversations((prev) => prev.filter((c) => c.id !== conv.id));
+    if (selectedConv?.id === conv.id) setSelectedConv(null);
+    if (conv.id > 0) {
+      try {
+        await api.delete(`/conversations/${conv.id}`);
+      } catch {
+        setPersistError(true);
+      }
+    }
+  };
+
+  // Open an existing conversation, lazily fetching its messages once.
+  const selectConversation = async (conv: Conversation) => {
+    setSelectedConv(conv);
+    if (conv.loaded) return;
+    try {
+      const res = await api.get<ConvWithMessages>(`/conversations/${conv.id}/messages`);
+      updateConv({ ...conv, messages: res.data.messages.map(toMessage), loaded: true });
+    } catch {
+      setPersistError(true);
+    }
+  };
+
+  const startConversation = async (agentDef: typeof agents[number]) => {
+    try {
+      const res = await api.post<ConvWithMessages>('/conversations', {
+        agent_id: agentDef.id,
+        agent_name: agentDef.name,
+        greeting: greetings[agentDef.id],
+      });
+      const conv = toConversation(res.data.conversation, res.data.messages.map(toMessage), true);
+      setConversations((prev) => [conv, ...prev]);
+      setSelectedConv(conv);
+    } catch {
+      // Server/DB unavailable — still let the user chat, but locally only.
+      // persistError makes the UI say so honestly.
+      setPersistError(true);
+      const conv: Conversation = {
+        id: tmpId(),
+        agentId: agentDef.id,
+        agent: agentDef.name,
+        agentIcon: agentDef.icon,
+        agentColor: agentDef.color,
+        topic: 'New conversation',
+        loaded: true,
+        messages: [
+          { id: tmpId(), role: 'ai', content: greetings[agentDef.id], timestamp: fmtTime() },
+        ],
+      };
+      setConversations((prev) => [conv, ...prev]);
+      setSelectedConv(conv);
+    }
+  };
+
   const handleSend = async () => {
     if (!inputValue.trim() || !selectedConv) return;
     const content = inputValue;
     setInputValue('');
+    const convId = selectedConv.id;
 
     const userMsg: Message = {
-      id: nextMsgId++,
+      id: tmpId(),
       role: 'user',
       content,
-      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      timestamp: fmtTime(),
     };
     let working: Conversation = {
       ...selectedConv,
@@ -130,6 +242,9 @@ export default function AIConversationsPage() {
     };
     updateConv(working);
     setIsTyping(true);
+
+    // Persist the user's message (fire-and-forget).
+    persist(() => api.post(`/conversations/${convId}/messages`, { role: 'user', content }));
 
     const endpoint = endpointByAgent[selectedConv.agentId];
 
@@ -144,24 +259,27 @@ export default function AIConversationsPage() {
       }
 
       const aiMsg: Message = {
-        id: nextMsgId++,
+        id: tmpId(),
         role: 'ai',
         content: answer,
-        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        timestamp: fmtTime(),
       };
       working = { ...working, messages: [...working.messages, aiMsg] };
       updateConv(working);
+      persist(() => api.post(`/conversations/${convId}/messages`, { role: 'ai', content: answer }));
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Something went wrong';
+      const errContent = `Error: ${message}`;
       const aiMsg: Message = {
-        id: nextMsgId++,
+        id: tmpId(),
         role: 'ai',
-        content: `Error: ${message}`,
-        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        content: errContent,
+        timestamp: fmtTime(),
         isError: true,
       };
       working = { ...working, messages: [...working.messages, aiMsg] };
       updateConv(working);
+      persist(() => api.post(`/conversations/${convId}/messages`, { role: 'ai', content: errContent, is_error: true }));
     } finally {
       setIsTyping(false);
     }
@@ -191,7 +309,11 @@ export default function AIConversationsPage() {
               className="w-full pl-9 pr-3 py-2 rounded-lg bg-blue-50 dark:bg-white/5 border border-blue-100 dark:border-white/10 text-xs text-slate-900 dark:text-zinc-200 placeholder:text-slate-400 dark:placeholder:text-zinc-600 focus:border-indigo-500 focus:outline-none"
             />
           </div>
-          <p className="text-[9px] text-slate-400 dark:text-zinc-600 mt-2">Conversations aren't saved between sessions yet — no chat history table exists.</p>
+          {persistError ? (
+            <p className="text-[9px] text-amber-500 dark:text-amber-400 mt-2">Heads up: chat history isn't being saved right now — the server or database may be unavailable.</p>
+          ) : (
+            <p className="text-[9px] text-slate-400 dark:text-zinc-600 mt-2">Conversations are saved to your account and restored when you come back.</p>
+          )}
         </div>
 
         <div className="flex-1 overflow-y-auto">
@@ -201,14 +323,21 @@ export default function AIConversationsPage() {
               {filteredConversations.map((conv) => (
                 <div
                   key={conv.id}
-                  onClick={() => setSelectedConv(conv)}
-                  className={`mb-1 p-3 rounded-lg cursor-pointer transition-all flex items-start gap-2 ${selectedConv?.id === conv.id ? 'bg-blue-50 dark:bg-white/[0.06] border border-blue-100 dark:border-white/[0.1]' : 'hover:bg-blue-50/60 dark:hover:bg-white/[0.03] border border-transparent'}`}
+                  onClick={() => selectConversation(conv)}
+                  className={`group mb-1 p-3 rounded-lg cursor-pointer transition-all flex items-start gap-2 ${selectedConv?.id === conv.id ? 'bg-blue-50 dark:bg-white/[0.06] border border-blue-100 dark:border-white/[0.1]' : 'hover:bg-blue-50/60 dark:hover:bg-white/[0.03] border border-transparent'}`}
                 >
                   <conv.agentIcon className="w-3.5 h-3.5 mt-0.5 shrink-0" style={{ color: conv.agentColor }} />
-                  <div className="min-w-0">
+                  <div className="min-w-0 flex-1">
                     <p className="text-[10px] font-semibold uppercase tracking-wider" style={{ color: conv.agentColor }}>{conv.agent}</p>
                     <p className="text-xs text-slate-700 dark:text-zinc-300 truncate mt-0.5">{conv.topic}</p>
                   </div>
+                  <button
+                    onClick={(e) => removeConversation(conv, e)}
+                    className="opacity-0 group-hover:opacity-100 shrink-0 p-1 rounded text-slate-400 dark:text-zinc-600 hover:text-red-500 dark:hover:text-red-400 transition-all"
+                    title="Delete conversation"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
                 </div>
               ))}
             </div>

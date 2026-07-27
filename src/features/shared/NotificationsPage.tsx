@@ -12,7 +12,7 @@ import {
   Loader2,
   AlertCircle,
 } from 'lucide-react';
-import { api } from '../../../lib/api';
+import { api } from '@/lib/api';
 
 type TabId = 'all' | 'unread' | 'interview' | 'pipeline' | 'jr_assignment';
 type NotificationType = 'pipeline' | 'interview' | 'jr_assignment' | 'system';
