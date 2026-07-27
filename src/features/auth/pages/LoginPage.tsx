@@ -298,13 +298,13 @@ export default function LoginPage() {
               <div className="flex items-center justify-between text-sm">
                 <span className="text-zinc-500">Admin:</span>
                 <code className="text-zinc-400 font-mono text-xs bg-[#18181b] px-2 py-1 rounded">
-                  admin@initus.com / admin123
+                  admin@initus.co.in / Password123!
                 </code>
               </div>
               <div className="flex items-center justify-between text-sm">
                 <span className="text-zinc-500">TA:</span>
                 <code className="text-zinc-400 font-mono text-xs bg-[#18181b] px-2 py-1 rounded">
-                  ta@initus.com / ta123
+                  priya@initus.co.in / Password123!
                 </code>
               </div>
             </div>
